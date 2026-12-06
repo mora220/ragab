@@ -669,7 +669,14 @@ details.archive[open] summary::after{transform:rotate(180deg)}
     <!-- الأرشيف -->
     <section class="panel tab" id="tab-archive" hidden>
       <div class="panel-head"><h2 class="panel-title"><i class="fa-solid fa-folder-open"></i> الأرشيف الأكاديمي</h2></div>
-      <div class="field"><label for="archiveStudent">ملف الطالب</label><select id="archiveStudent" class="input student-select"></select></div>
+      <div class="field"><span class="label">البحث عن</span>
+        <div class="seg"><label><input type="radio" name="archMode" value="student" checked><span><i class="fa-solid fa-user"></i> طالب</span></label><label><input type="radio" name="archMode" value="parent"><span><i class="fa-solid fa-users"></i> ولي أمر</span></label></div></div>
+      <div id="archStudentWrap" class="field"><label for="archiveStudent">ملف الطالب</label><select id="archiveStudent" class="input student-select"></select></div>
+      <div id="archParentWrap" hidden>
+        <div class="field"><label for="archParent">كود ولي الأمر</label><input id="archParent" class="input" list="parentCodes" placeholder="مثال: 5000" autocomplete="off"></div>
+        <button type="button" class="btn btn-ghost btn-block" data-act="arch-parent-show"><i class="fa-solid fa-magnifying-glass"></i> عرض الأبناء</button>
+        <div id="archParentBody" style="margin-top:14px"></div>
+      </div>
       <div id="archiveBody" hidden>
         <div class="mini-stats" id="archiveSummary"></div>
         <div class="btn-row">
@@ -1566,6 +1573,21 @@ function printAllPayments(codes) {
 }
 
 /* --- الأرشيف --- */
+$$('input[name="archMode"]').forEach(r => r.addEventListener("change", () => {
+  const st = $('input[name="archMode"]:checked').value === "student";
+  $("#archStudentWrap").hidden = !st; $("#archParentWrap").hidden = st;
+  if (!st) { S.archiveCode = ""; $("#archiveStudent").value = ""; renderArchive(); showArchParent(); }
+}));
+$("#archParent").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); showArchParent(true); } });
+function archKids() { const p = $("#archParent").value.trim(); return p ? sortedStudents().filter(s => s.parentCode === p) : []; }
+function showArchParent(warn) {
+  const p = $("#archParent").value.trim(), kids = archKids(), box = $("#archParentBody");
+  if (!p) { box.innerHTML = ""; return; }
+  if (!kids.length) { box.innerHTML = ""; if (warn) toast("لا يوجد أبناء مرتبطون بهذا الكود", "error"); return; }
+  const codes = kids.map(k => k.code);
+  box.innerHTML = `<div class="stack">${kids.map(k => `<div class="due-row"><div><b>${esc(k.name)}</b><p class="muted small">${money(recordsOf(k.code).length)} سجل، متبقٍ ${money(sumDue(unpaidOf(k.code)))} ${CUR}</p></div><div class="due-right"><button type="button" class="btn btn-sm btn-ghost" data-act="arch-open-kid" data-code="${esc(k.code)}"><i class="fa-solid fa-folder-open"></i> فتح الملف</button></div></div>`).join("")}</div>
+    <div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-primary" data-act="arch-parent-month"><i class="fa-solid fa-calendar-check"></i> التقرير الشهري لكل الأبناء</button><button type="button" class="btn btn-ghost" data-act="arch-parent-statement"><i class="fa-solid fa-file-invoice-dollar"></i> حساب المدفوعات</button></div>`;
+}
 $("#archiveStudent").addEventListener("change", () => { S.archiveCode = $("#archiveStudent").value; S.archSel.clear(); $("#archFrom").value = ""; $("#archTo").value = ""; renderArchive(); });
 function renderArchive() {
   const box = $("#archiveBody"), s = S.students.get(S.archiveCode);
@@ -1941,35 +1963,42 @@ function askMonthReport(arg) {
   const cur = todayISO().slice(0, 7), def = months.includes(cur) || !months.length ? cur : months[0];
   openModal({
     title: '<i class="fa-solid fa-calendar-check"></i> التقرير الأكاديمي الشهري',
-    html: `${codes.length > 1 ? `<div class="field"><label for="repKid">الابن</label><select id="repKid" class="input">${codes.map(c => `<option value="${esc(c)}">${esc(studentName(c))}</option>`).join("")}</select></div>` : `<div class="field"><span class="label">الطالب</span><div class="static">${esc(studentName(codes[0]))}</div></div>`}
+    html: `${codes.length > 1 ? `<div class="field"><label for="repKid">الابن</label><select id="repKid" class="input"><option value="*">كل الأبناء في تقرير واحد</option>${codes.map(c => `<option value="${esc(c)}">${esc(studentName(c))}</option>`).join("")}</select></div>` : `<div class="field"><span class="label">الطالب</span><div class="static">${esc(studentName(codes[0]))}</div></div>`}
       <div class="field"><label for="repMonth">الشهر</label><input type="month" id="repMonth" class="input" value="${def}" max="${cur}"></div>
       ${months.length ? `<div class="rec-meta">${months.slice(0, 6).map(m => `<button type="button" class="chip chip-muted" data-month="${m}">${monthName(m)}</button>`).join("")}</div>` : ""}`,
     actions: [
-      { label: '<i class="fa-solid fa-print"></i> عرض التقرير للطباعة', cls: "btn-primary", onClick: () => { const m = $("#repMonth").value, c = $("#repKid") ? $("#repKid").value : codes[0]; if (!m) return toast("اختر الشهر", "error"); closeModal(); printMonthlyReport(c, m); } },
+      { label: '<i class="fa-solid fa-print"></i> عرض التقرير للطباعة', cls: "btn-primary", onClick: () => { const m = $("#repMonth").value, c = $("#repKid") ? $("#repKid").value : codes[0]; if (!m) return toast("اختر الشهر", "error"); closeModal(); printMonthlyReport(c === "*" ? codes : c, m); } },
       { label: "إلغاء", cls: "btn-ghost", onClick: () => closeModal() }
     ]
   });
   $$("#modalBody [data-month]").forEach(b => b.onclick = () => { $("#repMonth").value = b.dataset.month; });
 }
-function printMonthlyReport(code, ym) {
-  const s = S.students.get(code); if (!s) return;
+function monthSection(code, ym) {
+  const s = S.students.get(code);
   const recs = recordsOf(code).filter(r => (r.date || "").startsWith(ym)).sort((a, b) => parseDate(a.date) - parseDate(b.date));
   const pres = recs.filter(r => r.status === PRESENT), absent = recs.length - pres.length;
-  const total = sumPrice(pres), paid = sumPart(pres), rem = total - paid;
-  const mName = monthName(ym);
+  const total = sumPrice(pres), paid = sumPart(pres), rem = total - paid, mName = monthName(ym);
   const rate = recs.length ? Math.round(pres.length / recs.length * 100) : 0;
   const foot = !pres.length ? "" : `<tfoot>
        <tr><td colspan="3">إجمالي رسوم الشهر (${money(pres.length)} حصة)</td><td class="p-num">${money(total)} ${CUR}</td></tr>
        ${paid > 0 ? `<tr class="p-sub"><td colspan="3">المسدد</td><td class="p-num">${money(paid)} ${CUR}</td></tr><tr class="p-sub"><td colspan="3">المتبقي</td><td class="p-num">${money(rem)} ${CUR}</td></tr>` : ""}
      </tfoot>`;
-  printDoc(`التقرير الأكاديمي - ${s.name} - ${mName}`, printHeader(`التقرير الأكاديمي عن شهر ${mName}`) +
-    `<div class="p-meta"><span>اسم الطالب: <b>${esc(s.name)}</b></span><span>الشهر: <b>${mName}</b></span></div>
+  return { total, paid, rem, count: pres.length, html: `<div class="p-meta"><span>اسم الطالب: <b>${esc(s.name)}</b></span><span>الشهر: <b>${mName}</b></span></div>
      <div class="p-sum p-sum3"><div class="done" style="background:#E5F3EA;border-color:#A9D7B9"><span>حصص الحضور</span><b>${money(pres.length)}</b></div><div style="background:#FCEBE9;border-color:#F3B8B2"><span>الغياب</span><b>${money(absent)}</b></div><div style="background:#EEF1EC;border-color:#C3CDD6"><span>نسبة الحضور</span><b>${money(rate)}٪</b></div></div>
      <h3 class="p-sec">سجل الحصص والملاحظات</h3>
      ${recs.length ? `<table class="p-table"><thead><tr><th style="width:27%">التاريخ</th><th style="width:11%">الحالة</th><th>ملاحظات المعلم</th><th style="width:16%">المبلغ</th></tr></thead>
        <tbody>${recs.map(r => `<tr><td>${fmtDate(r.date)}</td><td class="${r.status === PRESENT ? "p-ok" : "p-bad"}">${esc(r.status)}</td><td>${esc(r.report || "—")}</td><td class="p-num">${r.status === PRESENT ? `${money(priceOf(r))} ${CUR}` : "—"}</td></tr>`).join("")}</tbody>${foot}</table>`
-       : `<p style="text-align:center;color:#64748b;padding:14px">لا توجد حصص مسجلة في هذا الشهر.</p>`}
-     <p class="p-closing">نشكر لكم متابعتكم واهتمامكم، مع تمنياتنا بدوام التقدم والتفوق.</p>
+       : `<p style="text-align:center;color:#64748b;padding:14px">لا توجد حصص مسجلة في هذا الشهر.</p>`}` };
+}
+/* code واحد = تقرير طالب، أو مصفوفة أكواد = تقرير ولي أمر لكل أبنائه */
+function printMonthlyReport(arg, ym) {
+  const codes = (Array.isArray(arg) ? arg : [arg]).filter(c => S.students.has(c)); if (!codes.length) return;
+  const mName = monthName(ym), secs = codes.map(c => monthSection(c, ym));
+  const body = codes.length === 1 ? secs[0].html
+    : secs.map((x, i) => `<div style="${i ? "page-break-before:always;margin-top:18px" : ""}"><h3 class="p-sec" style="font-size:1.1em">${esc(studentName(codes[i]))}</h3>${x.html}</div>`).join("")
+      + (secs.length > 1 ? `<table class="p-table" style="margin-top:14px"><tfoot><tr><td>إجمالي رسوم الشهر لجميع الأبناء (${money(secs.reduce((a, x) => a + x.count, 0))} حصة)</td><td class="p-num" style="width:22%">${money(secs.reduce((a, x) => a + x.total, 0))} ${CUR}</td></tr>${secs.some(x => x.paid > 0) ? `<tr class="p-sub"><td>المسدد</td><td class="p-num">${money(secs.reduce((a, x) => a + x.paid, 0))} ${CUR}</td></tr><tr class="p-sub"><td>المتبقي</td><td class="p-num">${money(secs.reduce((a, x) => a + x.rem, 0))} ${CUR}</td></tr>` : ""}</tfoot></table>` : "");
+  printDoc(`التقرير الأكاديمي - ${codes.map(studentName).join(" و ")} - ${mName}`, printHeader(`التقرير الأكاديمي عن شهر ${mName}`) + body +
+    `<p class="p-closing">نشكر لكم متابعتكم واهتمامكم، مع تمنياتنا بدوام التقدم والتفوق.</p>
      <div class="p-sign" style="grid-template-columns:1fr"><div><span>المعلم: محمد رجب</span><i></i></div></div>`);
 }
 function printStudentRecord(code) {
@@ -2012,6 +2041,10 @@ const ACTIONS = {
   "do-print": () => window.print(),
   "close-print": () => closePrint(),
   wallet: () => showWallet(),
+  "arch-parent-show": () => showArchParent(true),
+  "arch-open-kid": (b, code) => { S.archiveCode = code; S.archSel.clear(); $("#archFrom").value = ""; $("#archTo").value = ""; renderArchive(); $("#archiveBody").scrollIntoView({ behavior: "smooth" }); },
+  "arch-parent-month": () => askMonthReport(archKids().map(k => k.code)),
+  "arch-parent-statement": () => printAllPayments(archKids().map(k => k.code)),
   "month-report-fin": () => askMonthReport(finScope()),
   "month-report": () => askMonthReport(S.role === "admin" ? S.archiveCode : S.currentKid),
   "toggle-exams": b => { const box = $("#svExams"), open = box.hidden; box.hidden = !open; b.setAttribute("aria-expanded", open); },
