@@ -1313,7 +1313,7 @@ const ledgerOf = codes => codes.flatMap(c => (S.students.get(c)?.ledger || []).m
 function receiptsHTML() {
   const scope = finScope(), groups = receiptGroups(new Set(scope)), led = new Map(ledgerOf(scope).map(l => [l.no, l]));
   const keys = new Set([...groups.keys(), ...led.keys()]);
-  const list = [...keys].map(no => { const ls = groups.get(no) || [], l = led.get(no), cr = l ? num(l.credit) : 0; return { no, ls, cr, at: Math.max(0, ...ls.map(x => x.at), l ? num(l.at) : 0), amt: ls.reduce((a, x) => a + x.amt, 0) + cr, auto: ls.length && ls.every(x => x.cr) }; }).sort((a, b) => b.at - a.at).slice(0, 12);
+  const list = [...keys].map(no => { const ls = groups.get(no) || [], l = led.get(no), cr = l ? num(l.credit) : 0; return { no, ls, cr, at: Math.max(0, ...ls.map(x => x.at), l ? num(l.at) : 0), amt: ls.reduce((a, x) => a + x.amt, 0) + cr, auto: ls.length && ls.every(x => x.cr) }; }).sort((a, b) => b.at - a.at).slice(0, 60);
   if (!list.length) return "";
   return `<h4 class="sub-title"><i class="fa-solid fa-receipt"></i> إيصالات الدفع السابقة</h4><div class="stack">${list.map(g => `<div class="due-row"><div><b>${g.auto ? "خصم من الرصيد" : "إيصال رقم"} <bdi dir="ltr">${esc(g.no)}</bdi></b><p class="muted small">${g.at ? fmtDate(new Date(g.at)) : ""}${g.ls.length ? `، ${money(g.ls.length)} حصة` : ""}${g.cr ? `، رصيد مضاف ${money(g.cr)} ${CUR}` : ""}</p></div><div class="due-right"><span class="amount">${money(g.amt)} ${CUR}</span>${g.auto ? "" : `<button type="button" class="btn btn-sm btn-ghost" data-act="reprint" data-id="${esc(g.no)}"><i class="fa-solid fa-print"></i> طباعة</button>`}<button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger)" data-act="cancel-receipt" data-id="${esc(g.no)}"><i class="fa-solid fa-rotate-left"></i> إلغاء</button></div></div>`).join("")}</div>`;
 }
@@ -1336,7 +1336,7 @@ function renderFinance() {
     const s = S.students.get(f.code); if (!s) { S.finance = null; box.innerHTML = ""; return; }
     const list = unpaidOf(f.code), total = sumDue(list), c = esc(f.code);
     box.innerHTML = `<div class="total-card ${total ? "" : "ok"}"><div><p class="total-label">رصيد ${esc(s.name)}</p><p class="total-amount">${money(total)} <small>${CUR}</small></p><span class="chip chip-muted"><i class="fa-solid fa-layer-group"></i> ${money(list.length)} حصة</span>${creditSum([f.code]) ? `<span class="chip chip-success"><i class="fa-solid fa-piggy-bank"></i> لكم رصيد باقٍ ${money(creditSum([f.code]))} ${CUR}</span>` : ""}</div>
-      <div class="total-actions">${list.length ? `<button type="button" class="btn btn-success" data-act="pay-kid" data-code="${c}"><i class="fa-solid fa-check-double"></i> اعتماد سداد الكل</button>` : ""}<button type="button" class="btn btn-primary" data-act="pay-amount"><i class="fa-solid fa-coins"></i> سداد مبلغ</button>${list.length ? `<button type="button" class="btn btn-ghost" data-act="print-student" data-code="${c}"><i class="fa-solid fa-print"></i> كشف الحساب</button>` : ""}<button type="button" class="btn btn-ghost" data-act="print-statement"><i class="fa-solid fa-file-invoice-dollar"></i> حساب شامل للمدفوعات</button><button type="button" class="btn btn-ghost" data-act="edit-credit-fin"><i class="fa-solid fa-piggy-bank"></i> تعديل الرصيد الدائن</button></div></div>
+      <div class="total-actions">${list.length ? `<button type="button" class="btn btn-success" data-act="pay-kid" data-code="${c}"><i class="fa-solid fa-check-double"></i> اعتماد سداد الكل</button>` : ""}<button type="button" class="btn btn-primary" data-act="pay-amount"><i class="fa-solid fa-coins"></i> سداد مبلغ</button>${list.length ? `<button type="button" class="btn btn-ghost" data-act="print-student" data-code="${c}"><i class="fa-solid fa-print"></i> كشف الحساب</button>` : ""}<button type="button" class="btn btn-ghost" data-act="print-statement"><i class="fa-solid fa-file-invoice-dollar"></i> حساب شامل للمدفوعات</button><button type="button" class="btn btn-ghost" data-act="month-report-fin"><i class="fa-solid fa-calendar-check"></i> التقرير الشهري</button><button type="button" class="btn btn-ghost" data-act="edit-credit-fin"><i class="fa-solid fa-piggy-bank"></i> تعديل الرصيد الدائن</button></div></div>
       <div class="kid-block-head" style="margin-top:20px"><h4 class="sub-title" style="margin:0"><i class="fa-solid fa-clock-rotate-left"></i> الحصص غير المعتمدة</h4>${selAllBtn(f.code, list)}</div>
       ${hint}${list.length ? `<div class="stack">${list.map(dueRow).join("")}</div>` : empty("fa-face-smile", "رصيد الطالب مكتمل، لا توجد حصص معلّقة", "success")}
       ${receiptsHTML()}${selBar}`;
@@ -1344,7 +1344,7 @@ function renderFinance() {
     const kids = parentData(f.code); if (!kids.length) { S.finance = null; box.innerHTML = ""; return; }
     const total = kids.reduce((a, k) => a + k.totalDue, 0), count = kids.reduce((a, k) => a + k.unpaid.length, 0);
     box.innerHTML = `<div class="total-card ${total ? "" : "ok"}"><div><p class="total-label">الرصيد الإجمالي لولي الأمر (${esc(f.code)})</p><p class="total-amount">${money(total)} <small>${CUR}</small></p><span class="chip chip-muted"><i class="fa-solid fa-layer-group"></i> ${money(count)} حصة، ${money(kids.length)} أبناء</span>${creditSum(finScope()) ? `<span class="chip chip-success"><i class="fa-solid fa-piggy-bank"></i> لكم رصيد باقٍ ${money(creditSum(finScope()))} ${CUR}</span>` : ""}</div>
-      <div class="total-actions"><button type="button" class="btn btn-primary" data-act="pay-amount"><i class="fa-solid fa-coins"></i> سداد مبلغ</button><button type="button" class="btn btn-ghost" data-act="print-statement"><i class="fa-solid fa-file-invoice-dollar"></i> حساب شامل للمدفوعات</button><button type="button" class="btn btn-ghost" data-act="print-parent" data-code="${esc(f.code)}"><i class="fa-solid fa-print"></i> التقرير الشامل</button></div></div>
+      <div class="total-actions"><button type="button" class="btn btn-primary" data-act="pay-amount"><i class="fa-solid fa-coins"></i> سداد مبلغ</button><button type="button" class="btn btn-ghost" data-act="print-statement"><i class="fa-solid fa-file-invoice-dollar"></i> حساب شامل للمدفوعات</button><button type="button" class="btn btn-ghost" data-act="month-report-fin"><i class="fa-solid fa-calendar-check"></i> التقرير الشهري</button><button type="button" class="btn btn-ghost" data-act="print-parent" data-code="${esc(f.code)}"><i class="fa-solid fa-print"></i> التقرير الشامل</button></div></div>
       <div style="margin-top:16px">${hint}</div>
       ${kids.map(k => `<div class="kid-block"><div class="kid-block-head"><h4><i class="fa-solid fa-user-graduate"></i> ${esc(k.name)}</h4>
         <div class="btn-row" style="flex:0"><span class="chip ${k.totalDue ? "chip-warning" : "chip-success"}">${money(k.totalDue)} ${CUR}، ${money(k.unpaid.length)} حصة</span>
@@ -1934,17 +1934,18 @@ function printParentReport(pc) {
 }
 /* --- التقرير الأكاديمي الشهري (المبلغ يُذكر بلطف في آخره) --- */
 const monthName = ym => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("ar-EG", { month: "long", year: "numeric" }); };
-function askMonthReport(code) {
-  const s = S.students.get(code); if (!s) return toast("اختر الطالب أولاً", "error");
-  const months = [...new Set(recordsOf(code).map(r => (r.date || "").slice(0, 7)).filter(Boolean))].sort().reverse();
+function askMonthReport(arg) {
+  const codes = (Array.isArray(arg) ? arg : [arg]).filter(c => S.students.has(c));
+  if (!codes.length) return toast("اختر الطالب أو ولي الأمر أولاً", "error");
+  const months = [...new Set(codes.flatMap(c => recordsOf(c)).map(r => (r.date || "").slice(0, 7)).filter(Boolean))].sort().reverse();
   const cur = todayISO().slice(0, 7), def = months.includes(cur) || !months.length ? cur : months[0];
   openModal({
     title: '<i class="fa-solid fa-calendar-check"></i> التقرير الأكاديمي الشهري',
-    html: `<div class="field"><span class="label">الطالب</span><div class="static">${esc(s.name)}</div></div>
+    html: `${codes.length > 1 ? `<div class="field"><label for="repKid">الابن</label><select id="repKid" class="input">${codes.map(c => `<option value="${esc(c)}">${esc(studentName(c))}</option>`).join("")}</select></div>` : `<div class="field"><span class="label">الطالب</span><div class="static">${esc(studentName(codes[0]))}</div></div>`}
       <div class="field"><label for="repMonth">الشهر</label><input type="month" id="repMonth" class="input" value="${def}" max="${cur}"></div>
       ${months.length ? `<div class="rec-meta">${months.slice(0, 6).map(m => `<button type="button" class="chip chip-muted" data-month="${m}">${monthName(m)}</button>`).join("")}</div>` : ""}`,
     actions: [
-      { label: '<i class="fa-solid fa-print"></i> عرض التقرير للطباعة', cls: "btn-primary", onClick: () => { const m = $("#repMonth").value; if (!m) return toast("اختر الشهر", "error"); closeModal(); printMonthlyReport(code, m); } },
+      { label: '<i class="fa-solid fa-print"></i> عرض التقرير للطباعة', cls: "btn-primary", onClick: () => { const m = $("#repMonth").value, c = $("#repKid") ? $("#repKid").value : codes[0]; if (!m) return toast("اختر الشهر", "error"); closeModal(); printMonthlyReport(c, m); } },
       { label: "إلغاء", cls: "btn-ghost", onClick: () => closeModal() }
     ]
   });
@@ -2011,6 +2012,7 @@ const ACTIONS = {
   "do-print": () => window.print(),
   "close-print": () => closePrint(),
   wallet: () => showWallet(),
+  "month-report-fin": () => askMonthReport(finScope()),
   "month-report": () => askMonthReport(S.role === "admin" ? S.archiveCode : S.currentKid),
   "toggle-exams": b => { const box = $("#svExams"), open = box.hidden; box.hidden = !open; b.setAttribute("aria-expanded", open); },
   "arch-sel-all": () => archSelAll(),
